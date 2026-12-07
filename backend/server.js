@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const Feedback = require('./models/Feedback');
@@ -5,10 +6,6 @@ const Feedback = require('./models/Feedback');
 const app = express();
 
 app.use(express.json());
-
-mongoose.connect('mongodb://127.0.0.1:27017/studentFeedback')
-    .then(() => console.log('MongoDB Connected'))
-    .catch(err => console.log(err.message));
 
 app.post('/api/feedback', async (req, res) => {
     try {
@@ -52,7 +49,7 @@ app.get('/api/feedback', async (req, res) => {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 5;
 
-        if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 1 || limit < 1) {
+        if (!Number.isInteger(page) || !Number.isInteger(limit) || page < 1 || limit < 1 || limit > 100) {
             return res.status(400).json({
                 message: 'Invalid page or limit'
             });
@@ -61,6 +58,7 @@ app.get('/api/feedback', async (req, res) => {
         const skip = (page - 1) * limit;
 
         const feedback = await Feedback.find()
+            .sort({ _id: -1 })
             .skip(skip)
             .limit(limit);
 
@@ -106,7 +104,7 @@ app.patch('/api/feedback/:id', async (req, res) => {
         const feedback = await Feedback.findByIdAndUpdate(
             id,
             { status },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         if (!feedback) {
@@ -127,6 +125,19 @@ app.patch('/api/feedback/:id', async (req, res) => {
     }
 });
 
-app.listen(5000, () => {
-    console.log('Server running on port 5000');
-});
+if (require.main === module) {
+    const PORT = process.env.PORT || 5000;
+    const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/studentFeedback';
+
+    mongoose.connect(MONGO_URI)
+        .then(() => {
+            console.log('MongoDB Connected');
+            app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+        })
+        .catch(err => {
+            console.error(err.message);
+            process.exit(1);
+        });
+}
+
+module.exports = app;
